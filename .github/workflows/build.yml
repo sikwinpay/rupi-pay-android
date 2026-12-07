@@ -1,3 +1,26 @@
+        - name: Fix Java Kotlin compatibility
+          run: |
+            python3 - <<'PY'
+            from pathlib import Path
+            import os
+
+            p = Path(os.environ["PROJECT_DIR"]) / "app/build.gradle.kts"
+            s = p.read_text()
+
+            addition = """
+                compileOptions {
+                    sourceCompatibility = JavaVersion.VERSION_17
+                    targetCompatibility = JavaVersion.VERSION_17
+                }
+                kotlinOptions {
+                    jvmTarget = "17"
+                }
+            """
+
+            if "sourceCompatibility = JavaVersion.VERSION_17" not in s:
+                s = s.replace("android {", "android {" + addition, 1)
+                p.write_text(s)
+            PY
 name: Build RUPI PAY APK
 
 on:
