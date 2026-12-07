@@ -1,26 +1,3 @@
-        - name: Fix Java Kotlin compatibility
-          run: |
-            python3 - <<'PY'
-            from pathlib import Path
-            import os
-
-            p = Path(os.environ["PROJECT_DIR"]) / "app/build.gradle.kts"
-            s = p.read_text()
-
-            addition = """
-                compileOptions {
-                    sourceCompatibility = JavaVersion.VERSION_17
-                    targetCompatibility = JavaVersion.VERSION_17
-                }
-                kotlinOptions {
-                    jvmTarget = "17"
-                }
-            """
-
-            if "sourceCompatibility = JavaVersion.VERSION_17" not in s:
-                s = s.replace("android {", "android {" + addition, 1)
-                p.write_text(s)
-            PY
 name: Build RUPI PAY APK
 
 on:
@@ -40,21 +17,24 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Extract Android project
+      - name: Extract Android Project
         run: |
           mkdir -p /tmp/rupi-project
           unzip -q rupi-pay-android-starter.zip -d /tmp/rupi-project
+
           PROJECT_DIR=$(find /tmp/rupi-project -name settings.gradle.kts -printf '%h\n' | head -n 1)
+
           if [ -z "$PROJECT_DIR" ]; then
             echo "Android project not found"
             exit 1
           fi
+
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Set up Java
+      - name: Set Up Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -63,13 +43,15 @@ jobs:
       - name: Find Android SDK Manager
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)
+
           if [ -z "$SDKMANAGER" ]; then
             echo "Android SDK Manager not found"
             exit 1
           fi
+
           echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
 
-      - name: Accept Android licenses
+      - name: Accept Android Licenses
         run: |
           yes | "$SDKMANAGER" --licenses || true
 
@@ -77,16 +59,42 @@ jobs:
         run: |
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Set up Gradle
+      - name: Set Up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Fix Java Kotlin Compatibility
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+
+          p = Path(os.environ["PROJECT_DIR"]) / "app/build.gradle.kts"
+          s = p.read_text()
+
+          addition = """
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          """
+
+          if "sourceCompatibility = JavaVersion.VERSION_17" not in s:
+              s = s.replace("android {", "android {" + addition, 1)
+              p.write_text(s)
+          PY
 
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
           gradle :app:assembleDebug
+
           mkdir -p "$GITHUB_WORKSPACE/apk-output"
+
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/apk-output/RUPI-PAY.apk"
 
       - name: Upload APK
@@ -94,4 +102,3 @@ jobs:
         with:
           name: RUPI-PAY-APK
           path: apk-output/RUPI-PAY.apk
-          
