@@ -6,18 +6,18 @@
 <title>RUPI PAY — Admin</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--panel2:#18263d;--line:#263750;--text:#eef4ff;--muted:#9aabc3;--gold:#f0b90b;--green:#24b47e;--red:#ef6262}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#09111f,#101c30);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
-.wrap{max-width:980px;margin:auto;padding:22px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.brand{font-size:24px;font-weight:800;letter-spacing:1px}.brand span{color:var(--gold)}.sub{color:var(--muted);font-size:13px}
-.card{background:rgba(18,29,48,.96);border:1px solid var(--line);border-radius:18px;padding:22px;margin:14px 0;box-shadow:0 14px 40px #0003}
-h1{font-size:22px;margin:0 0 6px}h2{font-size:18px;margin:0 0 16px}.muted{color:var(--muted)}label{display:block;font-size:13px;color:#c5d2e5;margin:14px 0 7px}
-input{width:100%;background:#0b1526;border:1px solid #344761;color:white;border-radius:10px;padding:13px;font:inherit;outline:none}input:focus{border-color:var(--gold)}
-button{border:0;border-radius:10px;padding:12px 17px;font:700 14px system-ui;cursor:pointer;background:var(--gold);color:#171717}button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#253650;color:white;border:1px solid #3a506d}.danger{background:#48252b;color:#ffdede;border:1px solid #74404a}
+:root{color-scheme:dark;--bg:#070d18;--panel:#111d31;--panel2:#1b2c46;--line:#314763;--text:#f5f8ff;--muted:#b5c3d8;--gold:#f6c445;--green:#35d39a;--red:#ff7373}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% 0%,#1b3556 0%,transparent 38%),radial-gradient(ellipse at 90% 15%,#49371355 0%,transparent 30%),linear-gradient(145deg,#070d18,#101d32 58%,#080e19);color:var(--text);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
+.wrap{max-width:980px;margin:auto;padding:22px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.brand{font-size:27px;font-weight:900;letter-spacing:1.5px;display:flex;align-items:center;gap:11px;text-shadow:0 2px 14px #0008}.brand span{color:var(--gold)}.brand:before{content:'₹';display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg,#ffe18a,#c58a08 58%,#805500);color:#172235;font-size:27px;font-weight:900;box-shadow:inset 0 2px 3px #fff9,inset 0 -4px 7px #694500,0 7px 18px #0008;border:1px solid #ffe7a0}.sub{color:var(--muted);font-size:13px}
+.card{background:linear-gradient(150deg,rgba(30,48,74,.97),rgba(13,24,41,.98) 65%);border:1px solid #3a5271;border-radius:20px;padding:24px;margin:16px 0;box-shadow:inset 0 1px 0 #ffffff18,inset 0 -1px 0 #0008,0 18px 42px #0008,0 4px 12px #0005}
+h1{font-size:25px;line-height:1.25;margin:0 0 8px;font-weight:850}h2{font-size:20px;line-height:1.3;margin:0 0 16px;font-weight:800}.muted{color:var(--muted)}label{display:block;font-size:13px;color:#c5d2e5;margin:14px 0 7px}
+input{width:100%;background:linear-gradient(180deg,#081323,#101e32);border:1px solid #49617f;color:#fff;border-radius:12px;padding:15px;font:inherit;font-size:16px;outline:none;box-shadow:inset 0 3px 8px #0008,0 1px 0 #ffffff12}input:focus{border-color:var(--gold)}
+button{border:1px solid #ffe28a;border-radius:12px;padding:13px 19px;font:800 15px system-ui;cursor:pointer;background:linear-gradient(145deg,#ffe18a,#f0b90b 58%,#b77d00);color:#171717;box-shadow:inset 0 1px 1px #fff9,inset 0 -3px 5px #8a5d00,0 7px 16px #0006;text-shadow:0 1px #fff5}button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:linear-gradient(145deg,#344d6d,#1a2b43);color:white;border:1px solid #526b8a;box-shadow:inset 0 1px #ffffff20,0 5px 12px #0005;text-shadow:none}.danger{background:#48252b;color:#ffdede;border:1px solid #74404a}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.full{grid-column:1/-1}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.status{padding:10px 12px;border-radius:10px;background:#0b1526;color:var(--muted);margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere}.status.ok{color:#8be3bd;border:1px solid #23654f}.status.err{color:#ffaaaa;border:1px solid #743d46}
+.status{padding:13px 15px;border-radius:12px;background:linear-gradient(180deg,#081323,#101e32);border:1px solid #2b405d;color:#c3d0e3;margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:inset 0 2px 7px #0007}.status.ok{color:#8be3bd;border:1px solid #23654f}.status.err{color:#ffaaaa;border:1px solid #743d46}
 .hidden{display:none!important}.pill{display:inline-block;border:1px solid #35516c;border-radius:99px;padding:5px 10px;font-size:12px;color:#b8cbe3}
 .note{font-size:12px;line-height:1.5;color:var(--muted)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-@media(max-width:650px){.wrap{padding:14px}.card{padding:17px}.grid{grid-template-columns:1fr}.full{grid-column:auto}.brand{font-size:21px}}
+@media(max-width:650px){.wrap{padding:12px}.card{padding:17px;border-radius:17px}.grid{grid-template-columns:1fr}.full{grid-column:auto}.brand{font-size:22px}.brand:before{width:40px;height:40px;font-size:24px}h1{font-size:23px}h2{font-size:19px}button{min-height:48px}.row{align-items:flex-start}}
 </style>
 </head>
 <body>
