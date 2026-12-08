@@ -1,0 +1,21 @@
+package com.rupipay.admin
+
+import android.os.Bundle
+import android.widget.*
+import androidx.appcompat.app.AppCompatActivity
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.Instant
+
+class MainActivity:AppCompatActivity(){
+ private val base="https://rvhqgytxybjjtzmkyrks.supabase.co";private val key="sb_publishable_mmrsAATXjJSiasNdhpUb9g_pBaA1ewD";private var token="";private var adminUserId=""
+ private lateinit var root:LinearLayout
+ private fun req(path:String,method:String="GET",body:String?=null):String{val c=URL("$base/$path").openConnection() as HttpURLConnection;c.requestMethod=method;c.setRequestProperty("apikey",key);c.setRequestProperty("Authorization","Bearer $token");c.setRequestProperty("Content-Type","application/json");if(body!=null){c.doOutput=true;c.outputStream.use{it.write(body.toByteArray())}};val s=if(c.responseCode in 200..299)c.inputStream else c.errorStream;val out=s.bufferedReader().use{it.readText()};c.disconnect();if(c.responseCode !in 200..299)throw Exception(out);return out}
+ private fun text(s:String)=TextView(this).apply{text=s;textSize=14f;setTextColor(0xffeef4ff.toInt());setPadding(0,12,0,12)}
+ private fun btn(s:String,fn:()->Unit)=Button(this).apply{text=s;setOnClickListener{fn()}}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=0xff0b1220.toInt();root=LinearLayout(this).apply{orientation=1;setPadding(24,30,24,24);setBackgroundColor(0xff0b1220.toInt())};val sc=ScrollView(this);sc.addView(root);setContentView(sc);login()}
+ private fun login(){root.removeAllViews();root.addView(text("RUPI PAY — Admin App"));val email=EditText(this).apply{hint="Admin email";setSingleLine()};val pass=EditText(this).apply{hint="Password";inputType=129};root.addView(email);root.addView(pass);val status=text("Authorized admin account only.");root.addView(status);root.addView(btn("Login"){Thread{try{val payload="{\"email\":\"${email.text}\",\"password\":\"${pass.text}\"}";val c=URL("$base/auth/v1/token?grant_type=password").openConnection() as HttpURLConnection;c.requestMethod="POST";c.doOutput=true;c.setRequestProperty("apikey",key);c.setRequestProperty("Content-Type","application/json");c.outputStream.use{it.write(payload.toByteArray())};val out=(if(c.responseCode in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};if(c.responseCode !in 200..299)throw Exception(out);val auth=org.json.JSONObject(out);token=auth.getString("access_token");adminUserId=auth.getJSONObject("user").getString("id");val roles=org.json.JSONArray(req("rest/v1/rupi_admins?select=role&user_id=eq.$adminUserId&limit=1"));if(roles.length()==0||roles.getJSONObject(0).optString("role")!="super_admin")throw Exception("Super Admin permission required");runOnUiThread{dashboard()}}catch(e:Exception){runOnUiThread{status.text="Login/permission error: ${e.message}"}}}.start()})}
+ private fun dashboard(){root.removeAllViews();root.addView(text("RUPI PAY ADMIN • Notifications & Devices"));val status=text("Loading…");root.addView(status);root.addView(btn("Refresh Now"){load(status)});root.addView(btn("Logout"){token="";adminUserId="";login()});load(status)}
+ private fun load(status:TextView){Thread{try{val notifs=JSONArray(req("rest/v1/rupi_admin_notifications?select=*&order=created_at.desc&limit=100"));val devices=JSONArray(req("rest/v1/rupi_devices?select=*&order=last_seen.desc&limit=100"));runOnUiThread{status.text="Notifications: ${notifs.length()}   Devices: ${devices.length()}";for(i in 0 until notifs.length()){val n=notifs.getJSONObject(i);root.addView(text("${n.optString("event_type")} • Customer ${n.optString("customer_id")}\nDevice: ${n.optString("device_model")}\n${n.optString("created_at")}"))};for(i in 0 until devices.length()){val d=devices.getJSONObject(i);val seen=try{Instant.parse(d.optString("last_seen")).toEpochMilli()}catch(_:Exception){0L};val online=seen>0 && System.currentTimeMillis()-seen<120000 && d.optBoolean("internet_connected") && d.optBoolean("sms_permission_granted");root.addView(text("${d.optString("device_model")} • ${if(online)"ONLINE" else "OFFLINE"}\nLast seen: ${d.optString("last_seen")}"))}}}catch(e:Exception){runOnUiThread{status.text="Could not load admin data: ${e.message}"}}}.start()}
+}

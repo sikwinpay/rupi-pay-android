@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RUPI PAY — Customer</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#263750;--text:#eef4ff;--muted:#9aabc3;--gold:#f0b90b;--green:#24b47e}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(145deg,#09111f,#101c30);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:grid;place-items:center;padding:16px}
+.wrap{width:100%;max-width:480px}.brand{font-size:25px;font-weight:850;letter-spacing:1px;margin-bottom:5px}.brand span{color:var(--gold)}.sub{color:var(--muted);font-size:13px;margin-bottom:20px}
+.card{background:rgba(18,29,48,.97);border:1px solid var(--line);border-radius:18px;padding:23px;box-shadow:0 14px 40px #0004}h1{font-size:22px;margin:0 0 7px}p{color:var(--muted);line-height:1.5;margin:0 0 18px}
+label{display:block;font-size:13px;color:#c5d2e5;margin:15px 0 7px}input{width:100%;background:#0b1526;border:1px solid #344761;color:white;border-radius:10px;padding:13px;font:inherit;outline:none}input:focus{border-color:var(--gold)}
+button{width:100%;border:0;border-radius:10px;padding:13px 17px;margin-top:18px;font:700 14px system-ui;cursor:pointer;background:var(--gold);color:#171717}button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#253650;color:white;border:1px solid #3a506d}
+.status{padding:11px 12px;border-radius:10px;background:#0b1526;color:var(--muted);margin-top:15px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.ok{color:#8be3bd;border:1px solid #23654f}.err{color:#ffaaaa;border:1px solid #743d46}.hidden{display:none!important}.idbox{background:#0b1526;border:1px solid #344761;border-radius:12px;padding:16px;margin:16px 0}.idbox strong{display:block;font-size:20px;color:var(--gold);margin-top:5px}.foot{font-size:11px;color:var(--muted);text-align:center;margin-top:15px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="brand"><span>RUPI</span> PAY</div>
+  <div class="sub">Customer Portal</div>
+
+  <section id="loginCard" class="card">
+    <h1>Customer Login</h1>
+    <p>Sign in using the Customer ID and password provided by RUPI PAY Admin.</p>
+    <form id="loginForm">
+      <label for="customerId">Customer ID</label>
+      <input id="customerId" autocomplete="username" required maxlength="30" placeholder="Enter Customer ID">
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button id="loginBtn" type="submit">Login Securely</button>
+    </form>
+    <div id="loginStatus" class="status" role="status">Only Admin-created active accounts can sign in.</div>
+  </section>
+
+  <section id="homeCard" class="card hidden">
+    <h1>Welcome to RUPI PAY</h1>
+    <p>Your customer login is successful.</p>
+    <div class="idbox"><span class="sub">Customer ID</span><strong id="welcomeId">—</strong></div>
+    <div class="status ok">Your account is signed in. Customer services will appear here as they are added.</div>
+    <button id="logoutBtn" class="secondary">Logout</button>
+  </section>
+  <div class="foot">Never share your password or login code with anyone.</div>
+</main>
+<script>
+(() => {
+  const URL = "https://rvhqgytxybjjtzmkyrks.supabase.co";
+  const PUBLISHABLE_KEY = "sb_publishable_mmrsAATXjJSiasNdhpUb9g_pBaA1ewD";
+  const supabase = window.supabase.createClient(URL, PUBLISHABLE_KEY);
+  const $ = (id) => document.getElementById(id);
+
+  function status(el, message, kind="") {
+    el.textContent = message;
+    el.className = "status" + (kind ? " " + kind : "");
+  }
+
+  function showHome(customerId) {
+    $("welcomeId").textContent = customerId || "—";
+    $("loginCard").classList.add("hidden");
+    $("homeCard").classList.remove("hidden");
+  }
+
+  $("loginForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = $("loginBtn");
+    button.disabled = true;
+    button.textContent = "Signing in…";
+    status($("loginStatus"), "Checking your account…");
+
+    const customerId = $("customerId").value.trim().toUpperCase();
+    const password = $("password").value;
+
+    const { data, error } = await supabase.functions.invoke("rupi-customer-login", {
+      body: { customer_id: customerId, password }
+    });
+
+    button.disabled = false;
+    button.textContent = "Login Securely";
+    $("password").value = "";
+
+    if (error || !data || !data.success) {
+      let message = (data && data.error) || (error && error.message) || "Login failed";
+      try {
+        if (error && error.context && typeof error.context.json === "function") {
+          const details = await error.context.json();
+          if (details && details.error) message = details.error;
+        }
+      } catch (_) {}
+      status($("loginStatus"), message, "err");
+      return;
+    }
+
+    const { error: sessionError } = await supabase.auth.setSession({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token
+    });
+
+    if (sessionError) {
+      status($("loginStatus"), "Login token could not be saved. Please try again.", "err");
+      return;
+    }
+
+    showHome(data.customer_id);
+  });
+
+  $("logoutBtn").addEventListener("click", async () => {
+    await supabase.auth.signOut();
+    $("homeCard").classList.add("hidden");
+    $("loginCard").classList.remove("hidden");
+    $("customerId").value = "";
+    status($("loginStatus"), "You have logged out successfully.", "ok");
+  });
+
+  supabase.auth.getSession().then(async ({ data }) => {
+    if (data.session) {
+      const { data: userData } = await supabase.auth.getUser();
+      const customerCode = userData?.user?.user_metadata?.customer_code || "";
+      showHome(customerCode);
+    }
+  });
+})();
+</script>
+</body>
+</html>

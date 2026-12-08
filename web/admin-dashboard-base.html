@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RUPI PAY — Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--panel2:#18263d;--line:#263750;--text:#eef4ff;--muted:#9aabc3;--gold:#f0b90b;--green:#24b47e;--red:#ef6262}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#09111f,#101c30);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
+.wrap{max-width:980px;margin:auto;padding:22px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.brand{font-size:24px;font-weight:800;letter-spacing:1px}.brand span{color:var(--gold)}.sub{color:var(--muted);font-size:13px}
+.card{background:rgba(18,29,48,.96);border:1px solid var(--line);border-radius:18px;padding:22px;margin:14px 0;box-shadow:0 14px 40px #0003}
+h1{font-size:22px;margin:0 0 6px}h2{font-size:18px;margin:0 0 16px}.muted{color:var(--muted)}label{display:block;font-size:13px;color:#c5d2e5;margin:14px 0 7px}
+input{width:100%;background:#0b1526;border:1px solid #344761;color:white;border-radius:10px;padding:13px;font:inherit;outline:none}input:focus{border-color:var(--gold)}
+button{border:0;border-radius:10px;padding:12px 17px;font:700 14px system-ui;cursor:pointer;background:var(--gold);color:#171717}button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#253650;color:white;border:1px solid #3a506d}.danger{background:#48252b;color:#ffdede;border:1px solid #74404a}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.full{grid-column:1/-1}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.status{padding:10px 12px;border-radius:10px;background:#0b1526;color:var(--muted);margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere}.status.ok{color:#8be3bd;border:1px solid #23654f}.status.err{color:#ffaaaa;border:1px solid #743d46}
+.hidden{display:none!important}.pill{display:inline-block;border:1px solid #35516c;border-radius:99px;padding:5px 10px;font-size:12px;color:#b8cbe3}
+.note{font-size:12px;line-height:1.5;color:var(--muted)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+@media(max-width:650px){.wrap{padding:14px}.card{padding:17px}.grid{grid-template-columns:1fr}.full{grid-column:auto}.brand{font-size:21px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div><div class="brand"><span>RUPI</span> PAY</div><div class="sub">Secure Admin Dashboard</div></div>
+    <span class="pill">Super Admin</span>
+  </header>
+
+  <section id="loginCard" class="card">
+    <h1>Admin Login</h1><p class="muted">Sign in with your authorized Super Admin email.</p>
+    <form id="loginForm">
+      <label for="email">Email</label><input id="email" type="email" autocomplete="username" required value="anisabad41@gmail.com">
+      <label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required>
+      <div class="actions"><button id="loginBtn" type="submit">Login Securely</button></div>
+    </form>
+    <div id="loginStatus" class="status" role="status">Your password is sent directly to Supabase Auth. This page does not store it.</div>
+  </section>
+
+  <section id="dashboard" class="hidden">
+    <div class="card">
+      <div class="row"><div><h1>Admin Dashboard</h1><div id="signedInAs" class="muted"></div></div><button id="logoutBtn" class="secondary">Logout</button></div>
+      <div id="adminStatus" class="status">Checking Super Admin permission…</div>
+    </div>
+    <div id="customerPanel" class="card hidden">
+      <h2>Create Customer Account</h2>
+      <p class="muted">Create a Customer ID and temporary login password. Share the credentials securely with the customer.</p>
+      <form id="customerForm" class="grid">
+        <div><label for="customerId">Customer ID</label><input id="customerId" maxlength="30" required placeholder="e.g. RUPI1001" pattern="[A-Za-z0-9_-]{3,30}"></div>
+        <div><label for="customerName">Customer Name</label><input id="customerName" maxlength="100" placeholder="Customer name"></div>
+        <div class="full"><label for="customerPassword">Initial Password (minimum 8 characters)</label><input id="customerPassword" type="password" minlength="8" autocomplete="new-password" required></div>
+        <div class="full actions"><button id="createBtn" type="submit">Create Customer</button></div>
+      </form>
+      <div id="createStatus" class="status" role="status">Customer creation is available only to an authenticated Super Admin.</div>
+      <p class="note">Security: the browser uses only the Supabase publishable key. The privileged service key stays on Supabase servers. Never put a service-role/secret key in this HTML file.</p>
+    </div>
+  </section>
+</div>
+<script>
+(() => {
+  const SUPABASE_URL = "https://rvhqgytxybjjtzmkyrks.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_mmrsAATXjJSiasNdhpUb9g_pBaA1ewD";
+  const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+  const $ = (id) => document.getElementById(id);
+  function showStatus(el, message, kind="") {
+    el.textContent = message;
+    el.className = "status" + (kind ? " " + kind : "");
+  }
+  function setBusy(button, busy, label) {
+    button.disabled = busy;
+    if (busy) button.dataset.oldText = button.textContent;
+    button.textContent = busy ? label : (button.dataset.oldText || button.textContent);
+  }
+
+  async function showSession(session) {
+    if (!session) {
+      $("loginCard").classList.remove("hidden");
+      $("dashboard").classList.add("hidden");
+      return;
+    }
+    $("loginCard").classList.add("hidden");
+    $("dashboard").classList.remove("hidden");
+    $("signedInAs").textContent = session.user.email || "Authenticated account";
+    showStatus($("adminStatus"), "Verifying Super Admin access…");
+    const { data, error } = await client.from("rupi_admins")
+      .select("role").eq("user_id", session.user.id).maybeSingle();
+    if (error || !data || data.role !== "super_admin") {
+      $("customerPanel").classList.add("hidden");
+      showStatus($("adminStatus"), "Access denied. This account is not an authorized Super Admin. Sign out and use the approved admin account.", "err");
+      return;
+    }
+    showStatus($("adminStatus"), "Super Admin verified. You can create customer accounts.", "ok");
+    $("customerPanel").classList.remove("hidden");
+  }
+
+  $("loginForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = $("loginBtn");
+    setBusy(button, true, "Signing in…");
+    showStatus($("loginStatus"), "Connecting securely to Supabase…");
+    const { data, error } = await client.auth.signInWithPassword({
+      email: $("email").value.trim(),
+      password: $("loginPassword").value
+    });
+    setBusy(button, false);
+    if (error) {
+      showStatus($("loginStatus"), error.message, "err");
+      return;
+    }
+    $("loginPassword").value = "";
+    showStatus($("loginStatus"), "Login successful.", "ok");
+    await showSession(data.session);
+  });
+
+  $("logoutBtn").addEventListener("click", async () => {
+    await client.auth.signOut();
+    $("customerPanel").classList.add("hidden");
+    $("loginPassword").value = "";
+    showSession(null);
+  });
+
+  $("customerForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = $("createBtn");
+    setBusy(button, true, "Creating…");
+    showStatus($("createStatus"), "Creating customer account…");
+    const { data, error } = await client.functions.invoke("rupi-create-customer", {
+      body: {
+        customer_id: $("customerId").value.trim(),
+        display_name: $("customerName").value.trim(),
+        password: $("customerPassword").value
+      }
+    });
+    setBusy(button, false);
+    if (error) {
+      let detail = error.message || "Function request failed";
+      try {
+        const ctx = error.context;
+        if (ctx && typeof ctx.json === "function") {
+          const body = await ctx.json();
+          if (body && body.error) detail = body.error;
+        }
+      } catch (_) {}
+      showStatus($("createStatus"), detail, "err");
+      return;
+    }
+    if (!data || !data.success) {
+      showStatus($("createStatus"), (data && data.error) || "Customer creation failed.", "err");
+      return;
+    }
+    showStatus($("createStatus"), "Customer created successfully. Customer ID: " + data.customer_id, "ok");
+    $("customerForm").reset();
+  });
+
+  client.auth.getSession().then(({ data }) => showSession(data.session));
+  client.auth.onAuthStateChange((_event, session) => showSession(session));
+})();
+</script>
+</body>
+</html>
