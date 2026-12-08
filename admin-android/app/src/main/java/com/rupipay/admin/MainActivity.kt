@@ -24,6 +24,8 @@ class MainActivity:AppCompatActivity(){
  private lateinit var root:LinearLayout
  private lateinit var notificationList:LinearLayout
  private lateinit var deviceList:LinearLayout
+ private lateinit var customerList:LinearLayout
+ private lateinit var customerSearch:EditText
  private lateinit var summary:TextView
  private val navy=Color.rgb(8,16,30)
  private val gold=Color.rgb(246,196,69)
@@ -135,6 +137,16 @@ class MainActivity:AppCompatActivity(){
   notificationList=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};ncard.addView(notificationList)
   val dcard=card();root.addView(dcard);dcard.addView(label("Customer Devices",19f,white,true))
   deviceList=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};dcard.addView(deviceList)
+  val ccard=card();root.addView(ccard);ccard.addView(label("Customer Directory",19f,white,true))
+  ccard.addView(label("Search customers by Customer ID or name. Account status is displayed from the existing database.",12f,muted))
+  customerSearch=field("Search Customer ID / Name")
+  ccard.addView(customerSearch)
+  customerList=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};ccard.addView(customerList)
+  customerSearch.addTextChangedListener(object:android.text.TextWatcher{
+   override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+   override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){loadData()}
+   override fun afterTextChanged(s:android.text.Editable?){}
+  })
   loadData()
  }
  private fun item(parent:LinearLayout,title:String,detail:String){
@@ -149,8 +161,9 @@ class MainActivity:AppCompatActivity(){
    try{
     val notifs=JSONArray(req("rest/v1/rupi_admin_notifications?select=*&order=created_at.desc&limit=100"))
     val devices=JSONArray(req("rest/v1/rupi_devices?select=*&order=last_seen.desc&limit=100"))
+    val customers=JSONArray(req("rest/v1/rupi_customers?select=id,customer_code,display_name,status,created_at&order=created_at.desc&limit=200"))
     runOnUiThread{
-     notificationList.removeAllViews();deviceList.removeAllViews()
+     notificationList.removeAllViews();deviceList.removeAllViews();customerList.removeAllViews()
      summary.text="Notifications: ${notifs.length()}     Devices: ${devices.length()}"
      if(notifs.length()==0)item(notificationList,"No notifications yet","New successful forwarding events will appear here.")
      for(i in 0 until notifs.length()){
@@ -159,6 +172,18 @@ class MainActivity:AppCompatActivity(){
        "Device: "+n.optString("device_model","—")+"\nReceived: "+formatIst(n.optString("created_at")))
      }
      if(devices.length()==0)item(deviceList,"No registered devices","Registered customer devices will appear here.")
+     val query=customerSearch.text.toString().trim().lowercase()
+     var shown=0
+     for(i in 0 until customers.length()){
+      val c=customers.getJSONObject(i)
+      val code=c.optString("customer_code","")
+      val name=c.optString("display_name","")
+      val status=c.optString("status","unknown")
+      if(query.isNotEmpty()&&!code.lowercase().contains(query)&&!name.lowercase().contains(query))continue
+      item(customerList,"$name • $code","Status: $status\\nCreated: "+formatIst(c.optString("created_at")))
+      shown++
+     }
+     if(shown==0)item(customerList,"No matching customers","Try another Customer ID or name.")
      val now=System.currentTimeMillis()
      for(i in 0 until devices.length()){
       val d=devices.getJSONObject(i)
