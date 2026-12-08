@@ -95,7 +95,7 @@ class MainActivity:AppCompatActivity(){
   super.onCreate(savedInstanceState)
   window.statusBarColor=Color.rgb(8,16,30);window.navigationBarColor=Color.rgb(8,16,30)
   root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(24),dp(18),dp(24));background=bg(intArrayOf(Color.rgb(8,16,30),Color.rgb(15,29,48),Color.rgb(7,13,24)),0f)}
-  val sc=ScrollView(this);sc.fillViewport=true;sc.addView(root);setContentView(sc);login()
+  val sc=ScrollView(this);sc.isFillViewport=true;sc.addView(root);setContentView(sc);login()
  }
  private fun login(){
   root.removeAllViews();header("SECURE ADMIN CONSOLE")
