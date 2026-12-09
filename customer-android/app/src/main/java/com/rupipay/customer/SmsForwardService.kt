@@ -27,7 +27,7 @@ class SmsForwardService:Service(){
   Thread{try{Api.heartbeat(token,device,online,smsOk)}catch(_:Exception){}}.start()
   handler.postDelayed(this,45_000)
  }}
- override fun onCreate(){super.onCreate()
+ override fun onCreate(){super.onCreate(); DiagnosticLog.record("SmsForwardService onCreate")
   val channel="rupi_forwarding"
   if(Build.VERSION.SDK_INT>=26){val nm=getSystemService(NOTIFICATION_SERVICE) as NotificationManager;nm.createNotificationChannel(NotificationChannel(channel,"RUPI PAY background service",NotificationManager.IMPORTANCE_LOW))}
   val note=NotificationCompat.Builder(this,channel).setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle("RUPI PAY is active").setContentText("Consented SMS forwarding and device monitoring").setOngoing(true).setCategory(Notification.CATEGORY_SERVICE).build()
@@ -35,6 +35,6 @@ class SmsForwardService:Service(){
   handler.post(task)
  }
  override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{handler.removeCallbacks(task);handler.post(task);return START_STICKY}
- override fun onDestroy(){handler.removeCallbacks(task);super.onDestroy()}
+ override fun onDestroy(){DiagnosticLog.record("SmsForwardService onDestroy");handler.removeCallbacks(task);super.onDestroy()}
  override fun onBind(intent:Intent?):IBinder?=null
 }
