@@ -296,7 +296,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 val heartbeat = Api.heartbeat(token, device, hasValidatedInternet(), smsGranted)
                 if (!heartbeat.optBoolean("success", false)) {
-                    runOnUiThread { resultView.text = "SERVER TEST FAILED • " + heartbeat.optString("error", "Server did not confirm connection."); testButton.isEnabled = true }
+                    runOnUiThread { val detail = heartbeat.optString("error").ifBlank { heartbeat.optString("message").ifBlank { heartbeat.toString() } }; resultView.text = "SERVER TEST FAILED • HTTP " + heartbeat.optInt("_http_status", 0) + " • " + detail.take(350); testButton.isEnabled = true }
                     return@Thread
                 }
                 val stamp = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US).format(java.util.Date())
