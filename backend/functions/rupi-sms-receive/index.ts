@@ -156,7 +156,7 @@ Deno.serve(async (req: Request) => {
     }
 
     stage = "message_insert";
-    const { error: insertError } = await adminClient
+    const { data: savedMessage, error: insertError } = await adminClient
       .from("rupi_sms_messages")
       .insert({
         customer_id: customer.id,
@@ -168,7 +168,7 @@ Deno.serve(async (req: Request) => {
       .select("id")
       .single();
 
-    if (insertError || !data) {
+    if (insertError || !savedMessage) {
       console.error("SMS receive insert failed:", insertError?.message ?? "No inserted row returned");
       return json({ success: false, error: "SMS message could not be saved" }, 500);
     }
@@ -181,7 +181,7 @@ Deno.serve(async (req: Request) => {
         customer_id: String(customer.id),
         device_id: String(device.id),
         device_model: String(device.device_model ?? "Unknown device"),
-        message_id: String(data.id),
+        message_id: String(savedMessage.id),
       });
 
     if (notificationError) {
