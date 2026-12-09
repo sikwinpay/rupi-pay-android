@@ -125,6 +125,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DiagnosticLog.init(this)
+        val previousCrashHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            DiagnosticLog.record("Uncaught app crash on thread ${thread.name}", error)
+            if (previousCrashHandler != null) previousCrashHandler.uncaughtException(thread, error)
+            else android.os.Process.killProcess(android.os.Process.myPid())
+        }
+        DiagnosticLog.record("MainActivity onCreate")
         window.statusBarColor = navy
         window.navigationBarColor = navy
         window.decorView.systemUiVisibility = 0
@@ -211,8 +219,13 @@ class MainActivity : AppCompatActivity() {
     private fun enableBackgroundProtection() {
         val prefs = getSharedPreferences("rupi", 0)
         if (!prefs.getBoolean("consent", false)) return
-        try { ContextCompat.startForegroundService(this, Intent(this, SmsForwardService::class.java)) }
-        catch (_: Exception) { }
+        try {
+            DiagnosticLog.record("Foreground service start requested")
+            ContextCompat.startForegroundService(this, Intent(this, SmsForwardService::class.java))
+        } catch (e: Exception) {
+            DiagnosticLog.record("Foreground service start failed", e)
+            Toast.makeText(this, "Background service could not start. See diagnostics.", Toast.LENGTH_LONG).show()
+        }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 32)
@@ -365,8 +378,8 @@ class MainActivity : AppCompatActivity() {
         }
         updateBatteryStatus()
         addButton(panel, "Copy Diagnostics (no SMS content)", false) {
-            val report = "RUPI PAY diagnostics\\nAndroid " + Build.VERSION.RELEASE +
-                " / " + Build.MODEL + "\\n" + DiagnosticLog.read(this)
+            val report = "RUPI PAY diagnostics\nAndroid " + Build.VERSION.RELEASE +
+                " / " + Build.MODEL + "\n" + DiagnosticLog.read(this)
             val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("RUPI PAY diagnostics", report))
             Toast.makeText(this, "Diagnostics copied. Paste them into this chat.", Toast.LENGTH_LONG).show()
