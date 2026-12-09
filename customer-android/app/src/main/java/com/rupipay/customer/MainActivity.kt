@@ -228,19 +228,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun enableBackgroundProtection() {
-        val prefs = getSharedPreferences("rupi", 0)
-        if (!prefs.getBoolean("consent", false)) return
-        try {
-            DiagnosticLog.record("Foreground service start requested")
-            ContextCompat.startForegroundService(this, Intent(this, SmsForwardService::class.java))
-        } catch (e: Exception) {
-            DiagnosticLog.record("Foreground service start failed", e)
-            Toast.makeText(this, "Background service could not start. See diagnostics.", Toast.LENGTH_LONG).show()
-        }
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 32)
-        }
+        // SMS_RECEIVED is delivered directly to SmsReceiver by Android.
+        // Avoid a persistent specialUse foreground service: the device's
+        // Android 16 policy rejects this service and crashes the process.
+        // The receiver forwards consented SMS independently.
+        DiagnosticLog.record("Background SMS receiver mode enabled; no foreground service started")
+        Toast.makeText(this, "Background SMS receiver is ready.", Toast.LENGTH_SHORT).show()
         updateBatteryStatus()
     }
 
@@ -384,9 +377,9 @@ class MainActivity : AppCompatActivity() {
         addButton(panel, "Allow Background Battery Access", false) {
             requestBatteryOptimization()
         }
-        addButton(panel, "Enable 24×7 Background Service", false) {
+        addButton(panel, "Enable Background SMS Reception", false) {
             enableBackgroundProtection()
-            status.text = "Service start requested. Keep the RUPI PAY notification enabled."
+            status.text = "SMS receiver is ready. Android delivers incoming SMS to the app when permitted."
         }
         updateBatteryStatus()
         addButton(panel, "Copy Diagnostics (no SMS content)", false) {
