@@ -22,7 +22,7 @@ import org.json.JSONObject
 class MainActivity:AppCompatActivity(){
  private val heartbeatHandler=Handler(Looper.getMainLooper())
  private fun hasValidatedInternet():Boolean{val cm=getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager;val n=cm.activeNetwork?:return false;val caps=cm.getNetworkCapabilities(n)?:return false;return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)}
- private val heartbeatTask=object:Runnable{override fun run(){val p=getSharedPreferences("rupi",0);val token=p.getString("access",null);val device=p.getString("device",null);if(token!=null&&device!=null&&p.getBoolean("consent",false)){Thread{try{Api.heartbeat(token,device,hasValidatedInternet())}catch(_:Exception){}}.start()};heartbeatHandler.postDelayed(this,45_000)}}
+ private val heartbeatTask=object:Runnable{override fun run(){val p=getSharedPreferences("rupi",0);val token=p.getString("access",null);val device=p.getString("device",null);if(token!=null&&device!=null&&p.getBoolean("consent",false)){Thread{try{Api.heartbeat(token,device,hasValidatedInternet(),ContextCompat.checkSelfPermission(this,Manifest.permission.RECEIVE_SMS)==PackageManager.PERMISSION_GRANTED)}catch(_:Exception){}}.start()};heartbeatHandler.postDelayed(this,45_000)}}
  private lateinit var box:LinearLayout
  private fun label(s:String)=TextView(this).apply{text=s;textSize=15f;setTextColor(0xffeef4ff.toInt());setPadding(0,12,0,12)}
  private fun field(hint:String,secret:Boolean=false)=EditText(this).apply{ this.hint=hint; setSingleLine(); if(secret) inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
