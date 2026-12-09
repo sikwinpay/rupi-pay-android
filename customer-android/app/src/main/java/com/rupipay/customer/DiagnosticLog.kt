@@ -17,8 +17,8 @@ object DiagnosticLog {
             val file = File(ctx.filesDir, "rupi-diagnostics.txt")
             val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
             val safe = message.replace(Regex("(access|refresh|token|password|message_body|message)=\\S+", RegexOption.IGNORE_CASE), "$1=[redacted]")
-            val trace = error?.let { "\\n" + it.javaClass.simpleName + ": " + (it.message ?: "no message") } ?: ""
-            file.appendText("[$stamp] $safe$trace\\n")
+            val trace = error?.let { "\n" + it.javaClass.simpleName + ": " + (it.message ?: "no message") } ?: ""
+            file.appendText("[$stamp] $safe$trace\n")
             if (file.length() > 48_000) {
                 val tail = file.readText().takeLast(24_000)
                 file.writeText(tail)
