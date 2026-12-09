@@ -13,52 +13,6 @@ function json(data: Record<string, unknown>, status = 200) {
   });
 }
 
-/**
- * Server-side safety check. This intentionally runs on the backend so the
- * Android app remains a simple consent/permission/forwarding client.
- * It is a conservative keyword/pattern screen, not a guarantee that every
- * sensitive message can be identified.
- */
-function isSensitiveMessage(message: string): boolean {
-  const text = message.toLowerCase();
-
-  const sensitivePhrases = [
-    "one time password",
-    "one-time password",
-    "otp",
-    "verification code",
-    "verify code",
-    "security code",
-    "authentication code",
-    "login code",
-    "passcode",
-    "upi pin",
-    "atm pin",
-    "card pin",
-    "cvv",
-    "cvc",
-    "internet banking password",
-    "net banking password",
-    "transaction password",
-    " m-pin",
-    " mpin",
-  ];
-
-  if (sensitivePhrases.some((phrase) => text.includes(phrase))) return true;
-
-  // Common Indian banking/UPI OTP phrasing, including Hindi/English variants.
-  const otpPattern =
-    /\b(?:otp|one[ -]?time|verification|authentication|security)\s*(?:is|:|-)?\s*(?:\d[ -]?){4,8}\b/i;
-  const numericCodePattern =
-    /\b(?:use|enter|share|do not share|don't share|never share)\s+(?:the\s+)?(?:code|otp|pin)\s*(?:is|:)?\s*\d{4,8}\b/i;
-  const hindiOtpPattern =
-    /(?:ओटीपी|वन टाइम पासवर्ड|सत्यापन कोड|सुरक्षा कोड|पिन).{0,30}\d{4,8}/i;
-
-  return otpPattern.test(message) ||
-    numericCodePattern.test(message) ||
-    hindiOtpPattern.test(message);
-}
-
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
