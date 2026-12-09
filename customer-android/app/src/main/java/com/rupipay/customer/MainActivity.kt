@@ -11,8 +11,6 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
@@ -114,25 +112,6 @@ class MainActivity : AppCompatActivity() {
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
-    private val heartbeatTask = object : Runnable {
-        override fun run() {
-            val p = getSharedPreferences("rupi", 0)
-            val token = p.getString("access", null)
-            val device = p.getString("device", null)
-            if (token != null && device != null && p.getBoolean("consent", false)) {
-                Thread {
-                    try {
-                        val smsOk = ContextCompat.checkSelfPermission(
-                            this@MainActivity, Manifest.permission.RECEIVE_SMS
-                        ) == PackageManager.PERMISSION_GRANTED
-                        Api.heartbeat(token, device, hasValidatedInternet(), smsOk)
-                    } catch (_: Exception) { }
-                }.start()
-            }
-            handler.postDelayed(this, 45_000)
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DiagnosticLog.init(this)
