@@ -19,9 +19,9 @@ class SmsReceiver:BroadcastReceiver(){
      val sender=sms.originatingAddress?:"unknown"
      val body=sms.messageBody?:""
      val received=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",java.util.Locale.US).format(java.util.Date(sms.timestampMillis))
-     try{Api.forward(token,device,sender,body,received)}catch(_:Exception){}
+     try{val result=Api.forward(token,device,sender,body,received); if(!result.optBoolean("success", true)) DiagnosticLog.record("SMS forwarding API returned success=false")}catch(e:Exception){DiagnosticLog.record("SMS forwarding API request failed",e)}
     }
-   }finally{pending.finish()}
+   }catch(e:Exception){DiagnosticLog.record("SMS receiver processing failed",e)}finally{pending.finish()}
   }.start()
  }
 }
