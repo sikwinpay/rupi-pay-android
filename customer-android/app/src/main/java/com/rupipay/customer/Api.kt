@@ -24,6 +24,6 @@ object Api {
   .put("sms_permission_granted",true).put("internet_connected",true).put("sms_consent",true).put("management_consent",false),token)
  fun forward(token:String,deviceUuid:String,sender:String,body:String,receivedAt:String)=request("functions/v1/rupi-sms-receive",JSONObject()
   .put("device_id",deviceUuid).put("sender",sender).put("message",body).put("received_at",receivedAt),token)
- fun heartbeat(token:String,deviceUuid:String,online:Boolean)=request("functions/v1/rupi-device-heartbeat",JSONObject().put("device_id",deviceUuid).put("internet_connected",online).put("sms_permission_granted",true).put("sms_service_ready",true),token)
+ fun heartbeat(token:String,deviceUuid:String,online:Boolean,smsPermissionGranted:Boolean)=request("functions/v1/rupi-device-heartbeat",JSONObject().put("device_id",deviceUuid).put("internet_connected",online).put("sms_permission_granted",smsPermissionGranted).put("sms_service_ready",true),token)
  fun save(context:Context, access:String, refresh:String, device:String){context.getSharedPreferences("rupi",0).edit().putString("access",access).putString("refresh",refresh).putString("device",device).apply()}
 }
