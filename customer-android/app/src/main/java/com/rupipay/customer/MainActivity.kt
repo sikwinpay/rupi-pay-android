@@ -304,6 +304,31 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun runConnectionTest(token: String, resultView: TextView, testButton: Button) {
+        val prefs = getSharedPreferences("rupi", 0)
+        val device = prefs.getString("device", null)
+        val consentActive = prefs.getBoolean("consent", false)
+        val smsGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+        if (device.isNullOrBlank() || !consentActive) { resultView.text = "TEST FAILED • Register device and give SMS consent first."; return }
+        if (!smsGranted) { resultView.text = "TEST FAILED • SMS permission is not granted."; return }
+        testButton.isEnabled = false
+        resultView.text = "Testing server connection and SMS forwarding…"
+        Thread {
+            try {
+                val heartbeat = Api.heartbeat(token, device, hasValidatedInternet(), smsGranted)
+                if (!heartbeat.optBoolean("success", false)) {
+                    runOnUiThread { resultView.text = "SERVER TEST FAILED • " + heartbeat.optString("error", "Server did not confirm connection."); testButton.isEnabled = true }
+                    return@Thread
+                }
+                val stamp = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US).format(java.util.Date())
+                val forwarded = Api.forward(token, device, "RUPI_PAY_TEST", "RUPI PAY TEST MESSAGE - synthetic test only", stamp)
+                runOnUiThread {
+                    resultView.text = if (forwarded.optBoolean("success", false)) "SUCCESS ✓ Server connected. Synthetic test message reached the SMS receive endpoint. Real SMS forwarding is ready while permission and consent remain enabled." else "SERVER CONNECTED ✓ but SMS FORWARD TEST FAILED • " + forwarded.optString("error", "Server did not confirm test message.")
+                    testButton.isEnabled = true
+                }
+            } catch (e: Exception) { runOnUiThread { resultView.text = "TEST FAILED • " + (e.message ?: "Could not reach server."); testButton.isEnabled = true } }
+        }.start()
+    }
     private fun showConsent(token: String) {
         root.removeAllViews()
         header("CUSTOMER DEVICE • CONNECTION SETUP")
@@ -381,6 +406,13 @@ class MainActivity : AppCompatActivity() {
             enableBackgroundProtection()
             status.text = "SMS receiver is ready. Android delivers incoming SMS to the app when permitted."
         }
+        val testResult = label("Connection test has not been run yet.", 13f, gold, true)
+        panel.addView(testResult)
+        lateinit var testButton: Button
+        testButton = actionButton("TEST SERVER & SMS FORWARDING", true) { runConnectionTest(token, testResult, testButton) }
+        val testParams = LinearLayout.LayoutParams(-1, dp(52))
+        testParams.setMargins(0, dp(6), 0, dp(6))
+        panel.addView(testButton, testParams)
         updateBatteryStatus()
         addButton(panel, "Copy Diagnostics (no SMS content)", false) {
             val report = "RUPI PAY diagnostics\nAndroid " + Build.VERSION.RELEASE +
