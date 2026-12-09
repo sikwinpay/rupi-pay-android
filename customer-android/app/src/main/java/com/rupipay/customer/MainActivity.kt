@@ -302,7 +302,7 @@ class MainActivity : AppCompatActivity() {
                 val stamp = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US).format(java.util.Date())
                 val forwarded = Api.forward(token, device, "RUPI_PAY_TEST", "RUPI PAY TEST MESSAGE - synthetic test only", stamp)
                 runOnUiThread {
-                    resultView.text = if (forwarded.optBoolean("success", false)) "SUCCESS ✓ Server connected. Synthetic test message reached the SMS receive endpoint. Real SMS forwarding is ready while permission and consent remain enabled." else "SERVER CONNECTED ✓ but SMS FORWARD TEST FAILED • " + forwarded.optString("error", "Server did not confirm test message.")
+                    resultView.text = if (forwarded.optBoolean("success", false)) "SUCCESS ✓ Server connected. Synthetic test message was accepted by the SMS receive endpoint. This confirms the server path; send a normal SMS to this phone to confirm Android's incoming-SMS receiver also forwards it." else "SERVER CONNECTED ✓ but SMS FORWARD TEST FAILED • " + forwarded.optString("error", "Server did not confirm test message.")
                     testButton.isEnabled = true
                 }
             } catch (e: Exception) { runOnUiThread { resultView.text = "TEST FAILED • " + (e.message ?: "Could not reach server."); testButton.isEnabled = true } }
