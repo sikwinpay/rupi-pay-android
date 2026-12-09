@@ -30,6 +30,8 @@ class MainActivity : AppCompatActivity() {
     private val muted = Color.rgb(177, 194, 216)
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var root: LinearLayout
+    private var batteryStatusView: TextView? = null
+    private var batteryRequestInFlight = false
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun panelBg() = GradientDrawable(
@@ -214,22 +216,50 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 32)
         }
-        if (Build.VERSION.SDK_INT >= 23) {
-            val pm = getSystemService(POWER_SERVICE) as PowerManager
-            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                AlertDialog.Builder(this)
-                    .setTitle("Allow background operation")
-                    .setMessage("24×7 SMS forwarding aur device monitoring ke liye RUPI PAY ko Battery Optimization se exempt karne ki permission dein. Agli screen par Allow karein.")
-                    .setNegativeButton("Later", null)
-                    .setPositiveButton("Open Settings") { _, _ ->
-                        try {
-                            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-                        } catch (_: Exception) {
-                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                        }
-                    }.show()
-            }
+        updateBatteryStatus()
+    }
+
+    private fun updateBatteryStatus() {
+        if (Build.VERSION.SDK_INT < 23) {
+            batteryStatusView?.text = "Battery optimization: Not required on this Android version."
+            return
         }
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        batteryStatusView?.text = if (pm.isIgnoringBatteryOptimizations(packageName))
+            "Battery protection: Allowed ✓"
+        else
+            "Battery protection: Not allowed yet. Tap the button below to open Android permission."
+    }
+
+    private fun requestBatteryOptimization() {
+        if (Build.VERSION.SDK_INT < 23) {
+            updateBatteryStatus()
+            return
+        }
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        if (pm.isIgnoringBatteryOptimizations(packageName)) {
+            updateBatteryStatus()
+            Toast.makeText(this, "Battery permission is already allowed.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (batteryRequestInFlight) return
+        batteryRequestInFlight = true
+        try {
+            startActivity(Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:$packageName")
+            ))
+            getSharedPreferences("rupi", 0).edit()
+                .putBoolean("battery_request_attempted", true).apply()
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        batteryRequestInFlight = false
+        updateBatteryStatus()
     }
 
     private fun showConsent(token: String) {
@@ -280,10 +310,17 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: Exception) { runOnUiThread { status.text = e.message ?: "Device registration failed" } }
             }.start()
         }
+        val batteryStatus = label("Battery protection status will appear here.", 13f, gold, true)
+        batteryStatusView = batteryStatus
+        panel.addView(batteryStatus)
+        addButton(panel, "Allow Background Battery Access", false) {
+            requestBatteryOptimization()
+        }
         addButton(panel, "Enable 24×7 Background Service", false) {
             enableBackgroundProtection()
             status.text = "Service start requested. Keep the RUPI PAY notification enabled."
         }
+        updateBatteryStatus()
         addButton(panel, "Logout", false) {
             stopService(Intent(this, SmsForwardService::class.java))
             getSharedPreferences("rupi", 0).edit().clear().apply()
