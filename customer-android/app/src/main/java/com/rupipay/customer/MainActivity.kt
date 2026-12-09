@@ -244,13 +244,19 @@ class MainActivity : AppCompatActivity() {
         }
         if (batteryRequestInFlight) return
         batteryRequestInFlight = true
+        val prefs = getSharedPreferences("rupi", 0)
         try {
-            startActivity(Intent(
-                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                Uri.parse("package:$packageName")
-            ))
-            getSharedPreferences("rupi", 0).edit()
-                .putBoolean("battery_request_attempted", true).apply()
+            if (prefs.getBoolean("battery_request_attempted", false)) {
+                // Android's one-time request was already shown; take the user to
+                // the system battery-optimization list instead of repeating it.
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } else {
+                prefs.edit().putBoolean("battery_request_attempted", true).apply()
+                startActivity(Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:$packageName")
+                ))
+            }
         } catch (_: Exception) {
             startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }
