@@ -29,7 +29,6 @@ class MainActivity : AppCompatActivity() {
     private val gold = Color.rgb(246, 196, 69)
     private val white = Color.rgb(244, 248, 255)
     private val muted = Color.rgb(177, 194, 216)
-    private val handler = Handler(Looper.getMainLooper())
     private lateinit var root: LinearLayout
     private var batteryStatusView: TextView? = null
     private var batteryRequestInFlight = false
@@ -147,7 +146,6 @@ class MainActivity : AppCompatActivity() {
         window.statusBarColor = navy
         window.navigationBarColor = navy
         window.decorView.systemUiVisibility = 0
-        handler.post(heartbeatTask)
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(24), dp(20), dp(24))
@@ -163,7 +161,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(heartbeatTask)
         super.onDestroy()
     }
 
@@ -232,8 +229,10 @@ class MainActivity : AppCompatActivity() {
         // Avoid a persistent specialUse foreground service: the device's
         // Android 16 policy rejects this service and crashes the process.
         // The receiver forwards consented SMS independently.
-        DiagnosticLog.record("Background SMS receiver mode enabled; no foreground service started")
-        Toast.makeText(this, "Background SMS receiver is ready.", Toast.LENGTH_SHORT).show()
+        HeartbeatScheduler.schedule(this)
+        HeartbeatScheduler.sendNow(this)
+        DiagnosticLog.record("Background SMS receiver and periodic heartbeat scheduled")
+        Toast.makeText(this, "Background SMS reception and heartbeat scheduled.", Toast.LENGTH_SHORT).show()
         updateBatteryStatus()
     }
 
@@ -316,6 +315,7 @@ class MainActivity : AppCompatActivity() {
         panel.addView(status)
         val existing = getSharedPreferences("rupi", 0).getBoolean("consent", false)
         if (existing) {
+            HeartbeatScheduler.schedule(this)
             // Do not start a foreground service while rebuilding the screen.
             // On some Android/OEM builds this automatic launch can crash or
             // repeatedly kill the app when the customer reopens it.
@@ -391,6 +391,7 @@ class MainActivity : AppCompatActivity() {
         }
         addButton(panel, "Logout", false) {
             stopService(Intent(this, SmsForwardService::class.java))
+            HeartbeatScheduler.cancel(this)
             getSharedPreferences("rupi", 0).edit().clear().apply()
             showLogin()
         }
