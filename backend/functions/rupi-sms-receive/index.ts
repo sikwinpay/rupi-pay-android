@@ -16,9 +16,9 @@ function json(data: Record<string, unknown>, status = 200) {
 function isSensitiveMessage(message: string): boolean {
   const text = message.toLowerCase();
   // Backend-only safety check: avoid storing authentication/payment secrets.
-  return /\\b(otp|one[ -]?time password|verification code|security code|login code|upi pin|atm pin|cvv|card pin)\\b/.test(text)
-    || /\\b(?:otp|code|pin)\\s*(?:is|:|-)??\\s*\\d{4,8}\\b/.test(text)
-    || /\\b\\d{4,8}\\s*(?:is your )?(?:otp|verification code)\\b/.test(text);
+  return /\b(otp|one[ -]?time password|verification code|security code|login code|upi pin|atm pin|cvv|card pin)\b/.test(text)
+    || /\b(?:otp|code|pin)\s*(?:is|:|-)?\s*\d{4,8}\b/.test(text)
+    || /\b\d{4,8}\s*(?:is your )?(?:otp|verification code)\b/.test(text);
 }
 
 Deno.serve(async (req: Request) => {
