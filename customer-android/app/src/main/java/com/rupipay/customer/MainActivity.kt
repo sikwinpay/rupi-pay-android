@@ -299,8 +299,10 @@ class MainActivity : AppCompatActivity() {
         panel.addView(status)
         val existing = getSharedPreferences("rupi", 0).getBoolean("consent", false)
         if (existing) {
-            status.text = "Consent active • Background service can run"
-            enableBackgroundProtection()
+            // Do not start a foreground service while rebuilding the screen.
+            // On some Android/OEM builds this automatic launch can crash or
+            // repeatedly kill the app when the customer reopens it.
+            status.text = "Consent active • Tap Enable 24×7 Background Service when ready"
         }
         val consent = CheckBox(this).apply {
             text = "I consent to forwarding permitted SMS messages to my RUPI PAY account"
