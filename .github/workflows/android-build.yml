@@ -1,4 +1,4 @@
-name: Build RUPI PAY APKs
+name: Build RUPI PAY APKs # rebuild after customer startup fix
 on:
   workflow_dispatch:
   push:
