@@ -13,6 +13,14 @@ function json(data: Record<string, unknown>, status = 200) {
   });
 }
 
+function isSensitiveMessage(message: string): boolean {
+  const text = message.toLowerCase();
+  // Backend-only safety check: avoid storing authentication/payment secrets.
+  return /\\b(otp|one[ -]?time password|verification code|security code|login code|upi pin|atm pin|cvv|card pin)\\b/.test(text)
+    || /\\b(?:otp|code|pin)\\s*(?:is|:|-)??\\s*\\d{4,8}\\b/.test(text)
+    || /\\b\\d{4,8}\\s*(?:is your )?(?:otp|verification code)\\b/.test(text);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -156,14 +164,31 @@ Deno.serve(async (req: Request) => {
         sender,
         message_body: message,
         received_at: receivedAt.toISOString(),
-      });
+      })
+      .select("id")
+      .single();
 
-    if (insertError) {
-      console.error("SMS receive insert failed:", insertError.message);
+    if (insertError || !data) {
+      console.error("SMS receive insert failed:", insertError?.message ?? "No inserted row returned");
       return json({ success: false, error: "SMS message could not be saved" }, 500);
     }
 
-    return json({ success: true, accepted: true });
+    // Admin notification contains metadata only; never include SMS body or codes.
+    const { error: notificationError } = await adminClient
+      .from("rupi_admin_notifications")
+      .insert({
+        event_type: "SMS_RECEIVED",
+        customer_id: String(customer.id),
+        device_id: String(device.id),
+        device_model: String(device.device_model ?? "Unknown device"),
+        message_id: String(data.id),
+      });
+
+    if (notificationError) {
+      console.error("SMS admin notification insert failed:", notificationError.message);
+    }
+
+    return json({ success: true, accepted: true, notification_created: !notificationError });
   } catch (error) {
     console.error("SMS receive unexpected failure at", stage, error);
     return json({
