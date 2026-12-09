@@ -12,7 +12,7 @@ object Api {
   val c=URL("$BASE/$path").openConnection() as HttpURLConnection
   c.requestMethod="POST"; c.connectTimeout=15000; c.readTimeout=20000; c.doOutput=true
   c.setRequestProperty("Content-Type","application/json"); c.setRequestProperty("apikey",KEY)
-  c.setRequestProperty("Authorization","Bearer ${token ?: KEY}")
+  if(!token.isNullOrBlank()) c.setRequestProperty("Authorization","Bearer $token")
   c.outputStream.use { it.write(body.toString().toByteArray()) }
   val stream=if(c.responseCode in 200..299)c.inputStream else c.errorStream
   val result=stream.bufferedReader().use{it.readText()}; c.disconnect()
