@@ -1,62 +1,297 @@
 package com.rupipay.customer
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.content.Intent
-import android.net.Uri
-import android.os.PowerManager
-import androidx.appcompat.app.AlertDialog
-import android.os.Build
-import android.os.Bundle
-import android.provider.Settings
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.widget.*
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import org.json.JSONObject
 
-class MainActivity:AppCompatActivity(){
- private val heartbeatHandler=Handler(Looper.getMainLooper())
- private fun hasValidatedInternet():Boolean{val cm=getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager;val n=cm.activeNetwork?:return false;val caps=cm.getNetworkCapabilities(n)?:return false;return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)}
- private val heartbeatTask=object:Runnable{override fun run(){val p=getSharedPreferences("rupi",0);val token=p.getString("access",null);val device=p.getString("device",null);if(token!=null&&device!=null&&p.getBoolean("consent",false)){Thread{try{Api.heartbeat(token,device,hasValidatedInternet(),ContextCompat.checkSelfPermission(this,Manifest.permission.RECEIVE_SMS)==PackageManager.PERMISSION_GRANTED)}catch(_:Exception){}}.start()};heartbeatHandler.postDelayed(this,45_000)}}
- private lateinit var box:LinearLayout
- private fun label(s:String)=TextView(this).apply{text=s;textSize=15f;setTextColor(0xffeef4ff.toInt());setPadding(0,12,0,12)}
- private fun field(hint:String,secret:Boolean=false)=EditText(this).apply{ this.hint=hint; setSingleLine(); if(secret) inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
- private fun button(s:String, action:()->Unit)=Button(this).apply{text=s;setOnClickListener{action()}}
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);heartbeatHandler.post(heartbeatTask); window.statusBarColor=0xff0b1220.toInt();
-  box=LinearLayout(this).apply{orientation=1;setPadding(28,36,28,24);setBackgroundColor(0xff0b1220.toInt())}; val scroll=ScrollView(this);scroll.addView(box);setContentView(scroll)
-  val p=getSharedPreferences("rupi",0); val access=p.getString("access",null)
-  if(access!=null) showConsent(access) else showLogin()
- }
- override fun onDestroy(){heartbeatHandler.removeCallbacks(heartbeatTask);super.onDestroy()}
- private fun enableBackgroundProtection(){
-  val p=getSharedPreferences("rupi",0)
-  if(!p.getBoolean("consent",false))return
-  try{ContextCompat.startForegroundService(this,Intent(this,SmsForwardService::class.java))}catch(_:Exception){}
-  if(Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
-   ActivityCompat.requestPermissions(this,arrayOf(Manifest.permission.POST_NOTIFICATIONS),32)
-  }
-  if(Build.VERSION.SDK_INT>=23){
-   val pm=getSystemService(POWER_SERVICE) as PowerManager
-   if(!pm.isIgnoringBatteryOptimizations(packageName)){
-    AlertDialog.Builder(this).setTitle("Allow background operation")
-     .setMessage("24×7 SMS forwarding aur device monitoring ke liye RUPI PAY ko Battery Optimization se exempt karne ki permission dein. Agli screen par Allow karein.")
-     .setNegativeButton("Later",null)
-     .setPositiveButton("Open Settings"){_,_->try{startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:$packageName")))}catch(_:Exception){startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))}}
-     .show()
-   }
-  }
- }
- private fun showLogin(){box.removeAllViews();box.addView(label("RUPI PAY — Customer Login"));val id=field("Customer ID");val pass=field("Password",true);box.addView(id);box.addView(pass);val status=label("Use credentials issued by RUPI PAY Admin.");box.addView(status)
-  box.addView(button("Login Securely"){Thread{try{val d=Api.login(id.text.toString().trim().uppercase(),pass.text.toString());runOnUiThread{if(d.optBoolean("success")){Api.save(this,d.getString("access_token"),d.getString("refresh_token"),"");showConsent(d.getString("access_token"))}else status.text=d.optString("error","Login failed")}}catch(e:Exception){runOnUiThread{status.text=e.message}}}.start()}) }
- private fun showConsent(token:String){box.removeAllViews();box.addView(label("Device setup & consent"));box.addView(label("SMS forwarding starts only after you grant SMS permission and explicitly agree. Sensitive codes must not be forwarded."));val sms=CheckBox(this).apply{text="I consent to forwarding permitted SMS messages to my RUPI PAY account";setTextColor(0xffeef4ff.toInt())};box.addView(sms);val status=label("Not enrolled");box.addView(status);if(getSharedPreferences("rupi",0).getBoolean("consent",false)){status.text="Consent active. Background service will run with a permanent notification.";enableBackgroundProtection()}
-  box.addView(button("Grant SMS Permission"){ActivityCompat.requestPermissions(this,arrayOf(Manifest.permission.RECEIVE_SMS,Manifest.permission.READ_SMS),31)})
-  box.addView(button("Agree & Register This Device"){if(!sms.isChecked){status.text="Please tick the consent box first.";return@button};if(ContextCompat.checkSelfPermission(this,Manifest.permission.RECEIVE_SMS)!=PackageManager.PERMISSION_GRANTED){status.text="Grant SMS permission first.";return@button};Thread{try{val id=Settings.Secure.getString(contentResolver,Settings.Secure.ANDROID_ID);val d=Api.enroll(token,id,Build.MODEL,Build.VERSION.RELEASE);runOnUiThread{if(d.optBoolean("success")){getSharedPreferences("rupi",0).edit().putString("device",d.getString("device_id")).putBoolean("consent",true).apply();status.text="Device registered. SMS consent is active.";enableBackgroundProtection()}else status.text=d.toString()}}catch(e:Exception){runOnUiThread{status.text=e.message}}}.start()})
-  box.addView(button("Enable 24×7 Background Service"){enableBackgroundProtection();status.text="Service start requested. Keep RUPI PAY notification enabled."})
-  box.addView(button("Logout"){stopService(Intent(this,SmsForwardService::class.java));getSharedPreferences("rupi",0).edit().clear().apply();showLogin()})
- }
+class MainActivity : AppCompatActivity() {
+    private val navy = Color.rgb(8, 16, 30)
+    private val gold = Color.rgb(246, 196, 69)
+    private val white = Color.rgb(244, 248, 255)
+    private val muted = Color.rgb(177, 194, 216)
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var root: LinearLayout
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun panelBg() = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(Color.rgb(30, 48, 74), Color.rgb(13, 24, 41))
+    ).apply { cornerRadius = dp(20).toFloat(); setStroke(dp(1), Color.rgb(55, 78, 108)) }
+    private fun label(value: String, size: Float = 15f, color: Int = white, bold: Boolean = false) =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(4), 0, dp(5))
+        }
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(17), dp(18), dp(17))
+        background = panelBg()
+        elevation = dp(7).toFloat()
+        val p = LinearLayout.LayoutParams(-1, -2)
+        p.setMargins(0, dp(10), 0, dp(10))
+        layoutParams = p
+    }
+    private fun field(hintText: String, password: Boolean = false) = EditText(this).apply {
+        hint = hintText
+        setHintTextColor(Color.rgb(137, 157, 184))
+        setTextColor(white)
+        textSize = 16f
+        setSingleLine(true)
+        if (password) inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.rgb(8, 19, 35), Color.rgb(15, 30, 49))
+        ).apply { cornerRadius = dp(12).toFloat(); setStroke(dp(1), Color.rgb(66, 91, 121)) }
+        setPadding(dp(14), dp(10), dp(14), dp(10))
+        val p = LinearLayout.LayoutParams(-1, dp(54))
+        p.setMargins(0, dp(6), 0, dp(6))
+        layoutParams = p
+    }
+    private fun actionButton(title: String, primary: Boolean = true, action: () -> Unit) =
+        Button(this).apply {
+            text = title
+            textSize = 15f
+            isAllCaps = false
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(if (primary) Color.rgb(25, 29, 35) else white)
+            background = if (primary)
+                GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(Color.rgb(255, 229, 153), gold, Color.rgb(164, 109, 0)))
+                    .apply { cornerRadius = dp(13).toFloat(); setStroke(dp(1), Color.rgb(255, 237, 184)) }
+            else
+                GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(Color.rgb(51, 76, 108), Color.rgb(25, 42, 65)))
+                    .apply { cornerRadius = dp(13).toFloat(); setStroke(dp(1), Color.rgb(78, 103, 135)) }
+            elevation = dp(4).toFloat()
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+            setOnClickListener { action() }
+        }
+    private fun addButton(parent: LinearLayout, title: String, primary: Boolean = true, action: () -> Unit) {
+        val b = actionButton(title, primary, action)
+        val p = LinearLayout.LayoutParams(-1, dp(52))
+        p.setMargins(0, dp(6), 0, dp(6))
+        parent.addView(b, p)
+    }
+    private fun hasValidatedInternet(): Boolean {
+        val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        val n = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(n) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+    private val heartbeatTask = object : Runnable {
+        override fun run() {
+            val p = getSharedPreferences("rupi", 0)
+            val token = p.getString("access", null)
+            val device = p.getString("device", null)
+            if (token != null && device != null && p.getBoolean("consent", false)) {
+                Thread {
+                    try {
+                        val smsOk = ContextCompat.checkSelfPermission(
+                            this@MainActivity, Manifest.permission.RECEIVE_SMS
+                        ) == PackageManager.PERMISSION_GRANTED
+                        Api.heartbeat(token, device, hasValidatedInternet(), smsOk)
+                    } catch (_: Exception) { }
+                }.start()
+            }
+            handler.postDelayed(this, 45_000)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = navy
+        window.navigationBarColor = navy
+        window.decorView.systemUiVisibility = 0
+        handler.post(heartbeatTask)
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(24), dp(20), dp(24))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(8, 16, 30), Color.rgb(15, 29, 48), Color.rgb(7, 13, 24))
+            )
+        }
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
+        setContentView(scroll)
+        val access = getSharedPreferences("rupi", 0).getString("access", null)
+        if (access != null) showConsent(access) else showLogin()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(heartbeatTask)
+        super.onDestroy()
+    }
+
+    private fun header(subtitle: String) {
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val mark = TextView(this).apply {
+            text = "₹"
+            textSize = 31f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(31, 39, 48))
+            setTypeface(typeface, Typeface.BOLD)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(255, 229, 153), gold, Color.rgb(164, 109, 0))
+            ).apply { cornerRadius = dp(16).toFloat(); setStroke(dp(1), Color.rgb(255, 237, 184)) }
+            elevation = dp(8).toFloat()
+        }
+        brand.addView(mark, LinearLayout.LayoutParams(dp(58), dp(58)))
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(13), 0, 0, 0) }
+        words.addView(label("RUPI PAY", 25f, white, true))
+        words.addView(label(subtitle, 12f, muted, true))
+        brand.addView(words)
+        root.addView(brand)
+        val divider = View(this).apply { setBackgroundColor(Color.rgb(66, 91, 121)) }
+        val p = LinearLayout.LayoutParams(-1, dp(1)); p.setMargins(0, dp(18), 0, dp(12))
+        root.addView(divider, p)
+    }
+
+    private fun showLogin() {
+        root.removeAllViews()
+        header("CUSTOMER ACCOUNT • SECURE ACCESS")
+        val panel = card()
+        root.addView(panel)
+        panel.addView(label("Welcome Back", 23f, white, true))
+        panel.addView(label("Sign in using the Customer ID and password provided by your RUPI PAY Admin.", 14f, muted))
+        val customerId = field("Customer ID")
+        val password = field("Password", true)
+        panel.addView(customerId)
+        panel.addView(password)
+        val status = label("Your account details are verified securely.", 13f, muted)
+        panel.addView(status)
+        addButton(panel, "Login Securely") {
+            val id = customerId.text.toString().trim().uppercase()
+            val pass = password.text.toString()
+            if (id.isBlank() || pass.isBlank()) { status.text = "Enter Customer ID and password."; return@addButton }
+            status.text = "Signing in…"
+            Thread {
+                try {
+                    val data = Api.login(id, pass)
+                    runOnUiThread {
+                        if (data.optBoolean("success")) {
+                            Api.save(this, data.getString("access_token"), data.getString("refresh_token"), "")
+                            showConsent(data.getString("access_token"))
+                        } else status.text = data.optString("error", "Login failed")
+                    }
+                } catch (e: Exception) { runOnUiThread { status.text = e.message ?: "Login failed" } }
+            }.start()
+        }
+        val footer = label("Protected customer access • RUPI PAY", 12f, muted)
+        footer.gravity = Gravity.CENTER
+        root.addView(footer)
+    }
+
+    private fun enableBackgroundProtection() {
+        val prefs = getSharedPreferences("rupi", 0)
+        if (!prefs.getBoolean("consent", false)) return
+        try { ContextCompat.startForegroundService(this, Intent(this, SmsForwardService::class.java)) }
+        catch (_: Exception) { }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 32)
+        }
+        if (Build.VERSION.SDK_INT >= 23) {
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                AlertDialog.Builder(this)
+                    .setTitle("Allow background operation")
+                    .setMessage("24×7 SMS forwarding aur device monitoring ke liye RUPI PAY ko Battery Optimization se exempt karne ki permission dein. Agli screen par Allow karein.")
+                    .setNegativeButton("Later", null)
+                    .setPositiveButton("Open Settings") { _, _ ->
+                        try {
+                            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                        } catch (_: Exception) {
+                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        }
+                    }.show()
+            }
+        }
+    }
+
+    private fun showConsent(token: String) {
+        root.removeAllViews()
+        header("CUSTOMER DEVICE • CONNECTION SETUP")
+        val panel = card()
+        root.addView(panel)
+        panel.addView(label("Device Setup & Consent", 22f, white, true))
+        panel.addView(label("SMS forwarding starts only after you grant SMS permission and explicitly agree. Sensitive codes must not be forwarded.", 14f, muted))
+        val status = label("Device not registered yet.", 13f, gold, true)
+        panel.addView(status)
+        val existing = getSharedPreferences("rupi", 0).getBoolean("consent", false)
+        if (existing) {
+            status.text = "Consent active • Background service can run"
+            enableBackgroundProtection()
+        }
+        val consent = CheckBox(this).apply {
+            text = "I consent to forwarding permitted SMS messages to my RUPI PAY account"
+            textSize = 14f
+            setTextColor(white)
+            buttonTintList = android.content.res.ColorStateList.valueOf(gold)
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        panel.addView(consent)
+        addButton(panel, "Grant SMS Permission", false) {
+            ActivityCompat.requestPermissions(this,
+                arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS), 31)
+        }
+        addButton(panel, "Agree & Register This Device") {
+            if (!consent.isChecked) { status.text = "Please tick the consent box first."; return@addButton }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) {
+                status.text = "Grant SMS permission first."; return@addButton
+            }
+            status.text = "Registering device securely…"
+            Thread {
+                try {
+                    val androidId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
+                    val data = Api.enroll(token, androidId, Build.MODEL, Build.VERSION.RELEASE)
+                    runOnUiThread {
+                        if (data.optBoolean("success")) {
+                            getSharedPreferences("rupi", 0).edit()
+                                .putString("device", data.getString("device_id"))
+                                .putBoolean("consent", true).apply()
+                            status.text = "Device registered • SMS consent active"
+                            enableBackgroundProtection()
+                        } else status.text = data.toString()
+                    }
+                } catch (e: Exception) { runOnUiThread { status.text = e.message ?: "Device registration failed" } }
+            }.start()
+        }
+        addButton(panel, "Enable 24×7 Background Service", false) {
+            enableBackgroundProtection()
+            status.text = "Service start requested. Keep the RUPI PAY notification enabled."
+        }
+        addButton(panel, "Logout", false) {
+            stopService(Intent(this, SmsForwardService::class.java))
+            getSharedPreferences("rupi", 0).edit().clear().apply()
+            showLogin()
+        }
+        val note = card()
+        root.addView(note)
+        note.addView(label("Connection & Safety", 16f, gold, true))
+        note.addView(label("Keep notifications enabled. Battery settings improve background reliability, but Android may still stop apps after Force Stop.", 13f, muted))
+    }
 }
