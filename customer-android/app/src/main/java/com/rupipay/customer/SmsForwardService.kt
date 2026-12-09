@@ -33,7 +33,7 @@ class SmsForwardService:Service(){
   if(Build.VERSION.SDK_INT>=34)startForeground(7101,note,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(7101,note)
   handler.post(task)
  }
- override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{if(!handler.hasCallbacks(task))handler.post(task);return START_STICKY}
+ override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{handler.removeCallbacks(task);handler.post(task);return START_STICKY}
  override fun onDestroy(){handler.removeCallbacks(task);super.onDestroy()}
  override fun onBind(intent:Intent?):IBinder?=null
 }
