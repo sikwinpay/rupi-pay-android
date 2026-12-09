@@ -32,6 +32,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var root: LinearLayout
     private var batteryStatusView: TextView? = null
     private var batteryRequestInFlight = false
+    private var permissionStatusView: TextView? = null
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun panelBg() = GradientDrawable(
@@ -268,6 +269,25 @@ class MainActivity : AppCompatActivity() {
         updateBatteryStatus()
     }
 
+    @Deprecated("Deprecated in Android API; retained for compatibility with current permission flow")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 31) {
+            val granted = ContextCompat.checkSelfPermission(
+                this, Manifest.permission.RECEIVE_SMS
+            ) == PackageManager.PERMISSION_GRANTED
+            permissionStatusView?.text = if (granted)
+                "SMS permission: Allowed ✓. Now tick consent and register device."
+            else
+                "SMS permission not granted. Tap Grant SMS Permission and choose Allow."
+            if (granted) Toast.makeText(this, "SMS permission allowed.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun showConsent(token: String) {
         root.removeAllViews()
         header("CUSTOMER DEVICE • CONNECTION SETUP")
@@ -290,9 +310,24 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(8), 0, dp(8))
         }
         panel.addView(consent)
+        val permissionStatus = label(
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED)
+                "SMS permission: Already allowed ✓"
+            else "SMS permission: Required for forwarding",
+            13f, gold, true
+        )
+        permissionStatusView = permissionStatus
+        panel.addView(permissionStatus)
         addButton(panel, "Grant SMS Permission", false) {
-            ActivityCompat.requestPermissions(this,
-                arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS), 31)
+            try {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) {
+                    permissionStatus.text = "SMS permission: Already allowed ✓"
+                } else {
+                    ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECEIVE_SMS), 31)
+                }
+            } catch (e: Exception) {
+                permissionStatus.text = "Could not open permission dialog. Please try again."
+            }
         }
         addButton(panel, "Agree & Register This Device") {
             if (!consent.isChecked) { status.text = "Please tick the consent box first."; return@addButton }
