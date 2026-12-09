@@ -15,8 +15,11 @@ object Api {
   if(!token.isNullOrBlank()) c.setRequestProperty("Authorization","Bearer $token")
   c.outputStream.use { it.write(body.toString().toByteArray()) }
   val stream=if(c.responseCode in 200..299)c.inputStream else c.errorStream
+  val status=c.responseCode
   val result=stream.bufferedReader().use{it.readText()}; c.disconnect()
-  return JSONObject(result)
+  val parsed = try { JSONObject(result) } catch (_: Exception) { JSONObject().put("error", if (result.isBlank()) "Empty response from server" else result.take(500)) }
+  parsed.put("_http_status", status)
+  return parsed
  }
  fun login(id:String,password:String)=request("functions/v1/rupi-customer-login",JSONObject().put("customer_id",id).put("password",password))
  fun enroll(token:String, deviceId:String, model:String, android:String)=request("functions/v1/rupi-device-enroll",JSONObject()
