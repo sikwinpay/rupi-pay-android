@@ -364,6 +364,13 @@ class MainActivity : AppCompatActivity() {
             status.text = "Service start requested. Keep the RUPI PAY notification enabled."
         }
         updateBatteryStatus()
+        addButton(panel, "Copy Diagnostics (no SMS content)", false) {
+            val report = "RUPI PAY diagnostics\\nAndroid " + Build.VERSION.RELEASE +
+                " / " + Build.MODEL + "\\n" + DiagnosticLog.read(this)
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("RUPI PAY diagnostics", report))
+            Toast.makeText(this, "Diagnostics copied. Paste them into this chat.", Toast.LENGTH_LONG).show()
+        }
         addButton(panel, "Logout", false) {
             stopService(Intent(this, SmsForwardService::class.java))
             getSharedPreferences("rupi", 0).edit().clear().apply()
