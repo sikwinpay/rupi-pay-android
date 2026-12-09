@@ -23,7 +23,8 @@ class SmsForwardService:Service(){
   val cm=getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
   val caps=cm.activeNetwork?.let{cm.getNetworkCapabilities(it)}
   val online=caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)==true&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-  Thread{try{Api.heartbeat(token,device,online)}catch(_:Exception){}}.start()
+  val smsOk=androidx.core.content.ContextCompat.checkSelfPermission(this@SmsForwardService,android.Manifest.permission.RECEIVE_SMS)==android.content.pm.PackageManager.PERMISSION_GRANTED
+  Thread{try{Api.heartbeat(token,device,online,smsOk)}catch(_:Exception){}}.start()
   handler.postDelayed(this,45_000)
  }}
  override fun onCreate(){super.onCreate()
