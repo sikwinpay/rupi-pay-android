@@ -18,6 +18,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.*
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -33,6 +34,16 @@ class MainActivity : AppCompatActivity() {
     private var batteryStatusView: TextView? = null
     private var batteryRequestInFlight = false
     private var permissionStatusView: TextView? = null
+    private val smsPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        DiagnosticLog.record("SMS permission result: ${if (granted) "granted" else "denied"}")
+        permissionStatusView?.text = if (granted)
+            "SMS permission: Allowed ✓. Now tick consent and register device."
+        else
+            "SMS permission not granted. Tap Grant SMS Permission and choose Allow."
+        if (granted) Toast.makeText(this, "SMS permission allowed.", Toast.LENGTH_SHORT).show()
+    }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun panelBg() = GradientDrawable(
@@ -338,7 +349,8 @@ class MainActivity : AppCompatActivity() {
                 if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) {
                     permissionStatus.text = "SMS permission: Already allowed ✓"
                 } else {
-                    ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECEIVE_SMS), 31)
+                    DiagnosticLog.record("SMS permission request launched")
+                    smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
                 }
             } catch (e: Exception) {
                 permissionStatus.text = "Could not open permission dialog. Please try again."
